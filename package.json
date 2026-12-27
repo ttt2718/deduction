@@ -1,1 +1,16 @@
-{"type":"module","private":true,"scripts":{"test":"node tests/all.js","build":"node scripts/build.js"}}
+{
+  "name": "deduction",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node tests/all.js",
+    "test:quick": "node tests/all.js --quick",
+    "test:flow": "node tests/flow.cjs",
+    "test:update": "node tests/update.cjs",
+    "test:endurance": "node --expose-gc tests/endurance.js 1000"
+  },
+  "devDependencies": {"playwright":"1.62.1"}
+}

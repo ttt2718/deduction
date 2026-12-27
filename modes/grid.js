@@ -415,6 +415,16 @@ export function hint(p,s,level,focus='') {
   return (bad?'原标记有误。':'')+brief+'\n\n反设「'+phrase(p,assumption.a)+'」。下列数字是候选编号。\n'+transcript(p,r,['反设',...labels],24)+
     '\n\n'+(r.metrics.maxDepth?'对剩余编号分类讨论，'+r.metrics.failed+' 条终止分支均矛盾。':'该假设导致矛盾。')+'所以'+target+(c.equal?'必须同位。':'不能同位。')
 }
+function sources(p,s,auto,x,y) {
+  const marks={...s.marks},goal=derive(p,s,auto).read(x,y)
+  for (const k of Object.keys(marks)) {
+    const old=marks[k]
+    delete marks[k]
+    if(derive(p,{marks},auto).read(x,y)!==goal)marks[k]=old
+  }
+  const list=Object.entries(marks).map(([k,v])=>'· '+phrase(p,[...parse(k),v===1?0:1])).join('\n')
+  return phrase(p,[x,y,goal===1?0:1])+'，可由下列手动标记推出。\n\n'+list+'\n\n同位关系可以跨表传递，同类只能占一个编号。要改动此格，请先移除冲突的来源标记。'
+}
 const svg = path=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>'
 const icons={
   yes:svg('M5 12l5 5 9-10'),
@@ -439,29 +449,30 @@ export function mount(el,p,s,ctx) {
     const title=items[x]+' × '+items[y]+'，'+label[v+1]
     return '<button data-cell="'+k+'" class="g-cell '+(v===1?'g-ok':v===-1?'g-x':'')+(s.marks[k]?'':' g-projected')+'" aria-label="'+title+'">'+(v===1?icons.yes:v===-1?icons.no:'')+'</button>'
   }).join('')).join('')
+  function matrixFor(c) {
+    const [x,y,op]=c.a,g=Math.floor(x/n),h=Math.floor(y/n)
+    return op<2&&g!==h?[g,h]:[g||h,0]
+  }
+  const spotlight=s.pin>=0?'<div class="g-spot"><button aria-label="上一条线索" data-turn="-1">‹</button><button data-jump="'+matrixFor(clues[s.pin]).join('.')+'"><b class="mono">'+idx(s.pin)+'</b> '+line(p,clues[s.pin])+'</button><button aria-label="下一条线索" data-turn="1">›</button><button aria-label="取消置顶" data-unpin="1">'+icons.no+'</button></div>':''
   const live=clues.map((c,i)=>{
     const relations=[c.a,...(c.b?[c.b]:[])].map(([x,y])=>[Math.floor(x/n),Math.floor(y/n)])
-    const go=relations.find(([x,y])=>x!==y)||[relations[0][0],0]
+    const go=matrixFor(c)
     const visible=relations.some(([x,y])=>key(x,y)===key(a,b)||(x===y&&key(a,b)===key(0,x)))
     const done=s.done.includes(i)
-    return '<div class="g-line '+(visible?'g-related ':'')+(done?'g-done':'')+'"><button data-clue="'+i+'" aria-pressed="'+done+'"><i class="mono">'+(done?icons.yes:String(i+1).padStart(2,'0'))+'</i><span>'+line(p,c)+'</span></button><button aria-label="查看'+cols[go[0]]+'与'+cols[go[1]]+'矩阵" data-jump="'+go.join('.')+'">'+icons.jump+'</button></div>'
+    return '<div class="g-line '+(visible?'g-related ':'')+(done?'g-done':'')+'"><button data-clue="'+i+'" aria-pressed="'+done+'"><i class="mono">'+(done?icons.yes:String(i+1).padStart(2,'0'))+'</i><span>'+line(p,c)+'</span></button><button aria-label="查看'+cols[go[0]]+'与'+cols[go[1]]+'矩阵" data-pin="'+i+'" data-jump="'+go.join('.')+'">'+icons.jump+'</button></div>'
   }).join('')
   const summary=ids.map(j=>'<b>'+items[j]+'</b>'+cols.slice(1).map((col,index)=>{
     const k=(index+1)*n
     const v=ids.find(i=>read(i+k,j)===1)
     return '<button data-jump="'+(index+1)+'.0" aria-label="查看'+col+'与'+cols[0]+'矩阵">'+(v===undefined?'<span class="muted">·</span>':items[v+k])+'</button>'
   }).join('')).join('')
-  el.innerHTML='<div class="g-left"><section class="panel g-board">'+
+  el.innerHTML='<div class="g-left"><section class="panel g-board">'+spotlight+
     '<div class="g-pick"><select aria-label="行类别" data-group="0">'+choices(a)+'</select><button aria-label="交换行列" data-jump="'+b+'.'+a+'">'+icons.swap+'</button><select aria-label="列类别" data-group="1">'+choices(b)+'</select></div>'+
     '<div class="g-grid" style="--gn:'+n+'"><span class="mono">'+confirmed+'/'+n+'</span>'+ids.map(i=>'<strong>'+items[ib+i]+'</strong>').join('')+cells+'</div>'+
     '<div class="g-tools">'+tools.map(([t,l])=>'<button aria-pressed="'+(t===tool)+'" data-tool="'+t+'">'+icons[t]+l+'</button>').join('')+'</div>'+
     '<p class="g-tip muted '+(conflict?'g-warn':'')+'">'+(conflict||(tool==='why'?'点任一格，查看它成立或被排除的原因。':'点格标记，再点取消。淡色为关联推导。'))+'</p></section>'+
     '<details class="panel g-overview" '+(s.summary?'open':'')+'><summary>配对总览</summary><div style="--gc:'+cols.length+'">'+cols.map(v=>'<small>'+v+'</small>').join('')+summary+'</div></details></div>'+
     '<section class="panel g-hints"><div class="g-heading"><strong>线索</strong><span class="mono">'+s.done.length+' / '+clues.length+'</span><small class="muted">点文字划去，点箭头切表</small></div>'+live+'</section>'
-  el.querySelector('details').ontoggle=e=>{
-    // Keep view preference for the next edit without making an undo step.
-    el.dataset.summary=String(e.currentTarget.open)
-  }
   const edit=more=>ctx.set({...s,summary:el.querySelector('details').open,...more})
   el.querySelectorAll('select').forEach(q=>q.onchange=()=>{
     const i=Number(q.dataset.group),pair=s.pair.slice()
@@ -475,9 +486,14 @@ export function mount(el,p,s,ctx) {
     if(!button)return
     const d=button.dataset
     if(d.tool)edit({tool:d.tool})
+    if(d.turn) {
+      const pin=(s.pin+Number(d.turn)+clues.length)%clues.length
+      edit({pin,pair:matrixFor(clues[pin])})
+    }
+    if(d.unpin)edit({pin:-1})
     if(d.jump) {
       const goTop=!button.closest('.g-pick')
-      edit({pair:parse(d.jump)})
+      edit({pair:parse(d.jump),pin:d.pin?Number(d.pin):s.pin??-1})
       if(goTop)requestAnimationFrame(()=>document.querySelector('.m-grid .g-board')?.scrollIntoView({block:'start'}))
     }
     if(d.clue) {
@@ -489,7 +505,10 @@ export function mount(el,p,s,ctx) {
       if(tool==='why'){ctx.why(k);return}
       const value=tool==='yes'?1:tool==='no'?-1:0,marks={...s.marks}
       if(!marks[k]&&read(i,j)) {
-        ctx.toast('这格来自其他标记，请先修改来源。');return
+        if(value===read(i,j))ctx.toast('这格已自动推得。可用擦除工具查看来源。')
+        else if(!ctx.noHints&&!conflict)ctx.show('关联来源',sources(p,s,ctx.auto,i,j))
+        else ctx.toast('这格来自其他标记，请先修改来源。')
+        return
       }
       if(!value||marks[k]===value)delete marks[k]
       else marks[k]=value
@@ -501,7 +520,7 @@ export function mount(el,p,s,ctx) {
 }
 
 export function validate(p,s) {
-  if(!s||!Array.isArray(s.pair)||s.pair.length!==2||s.pair[0]===s.pair[1]||
+  if(!s||('pin' in s&&(!Number.isInteger(s.pin)||s.pin< -1||s.pin>=p.clues.length))||!Array.isArray(s.pair)||s.pair.length!==2||s.pair[0]===s.pair[1]||
      !s.pair.every(g=>Number.isInteger(g)&&g>=0&&g<p.cols.length)||
      !['yes','no','erase','why'].includes(s.tool)||!s.marks||typeof s.marks!=='object'||Array.isArray(s.marks)||
      !Array.isArray(s.done)||s.done.length>p.clues.length||new Set(s.done).size!==s.done.length||

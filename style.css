@@ -250,3 +250,10 @@ dialog::backdrop{background:#061b2c65;backdrop-filter:blur(4px);-webkit-backdrop
  .heroText{padding-block:28px}.page{padding-top:21px}.sectionhead{margin-block:17px 12px}
  .gamecard{padding-block:16px}.hero h1{font-size:2.75rem}
 }
+dialog:has(#movie){width:min(960px,100% - 16px)}
+dialog:has(#movie) .sheetBody{padding-inline:10px}
+#movie{background:var(--bg);border-radius:14px;pointer-events:none;user-select:none}
+.seek{width:100%;display:flex;align-items:center;gap:10px}
+.seek input{flex:1;min-width:60px;accent-color:var(--accent);height:36px}
+.inline-toast{display:none}
+.inline-toast.visible{display:block;position:absolute;top:95%;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);border-radius:12px;padding:10px 15px;width:max-content;max-width:95%;font-size:.9rem;pointer-events:none}

@@ -30,7 +30,7 @@ export function decode(type,i){
 export function encode(type,x){
   return layouts[type].reduceRight((carry,[,a,b],i)=>carry*(b-a+1)+x[i]-a,0)
 }
-function automaton(i,a){
+export function automaton(i,a){
   let next=0
   for(let j=0;j<7;j++){
     const addr=4*bit(i,(j+6)%7)+2*bit(i,j)+bit(i,(j+1)%7)
@@ -200,6 +200,34 @@ export function generate(seed,level,variant=''){
   const noisy=t==='noise',steps=noisy?null:depth(table,range(total))
   const budget=noisy?14-level:steps+[0,4,3,2,2,1,1,0][level]
   const sensor=channel(t,level),secret=r.int(total)
-  const rules=objective+'\n\n'+theory+'\n'+sensor+'\n\n选定输入后取样，点击候选可预览其预测并用下一次实验验证。'+(noisy?'每组计作一次实验，允许重复输入。95% 是证据标准，不能保证绝对正确。':'必须让所有记录合起来只支持一个候选，再选择它并提交。候选集之外的规律无需考虑。')+'预算耗尽可重置。每次取样消耗 1 点预算。'
+  const rules=objective+'\n\n'+theory+'\n'+sensor+'\n\n选定输入后取样，点击候选可预览其预测并用下一次实验验证。可先固定一个候选作为对照，再选择另一个假说。绿点为实测，金线为当前假说，紫线为对照。'+(noisy?'每组计作一次实验，允许重复输入。95% 是证据标准，不能保证绝对正确。':'必须让所有记录合起来只支持一个候选，再选择它并提交。候选集之外的规律无需考虑。')+'预算耗尽可重置。每次取样消耗 1 点预算。'
   return {type:t,name,level,seed:String(seed),objective,theory,sensor,rules,models,texts,secret,table,budget,noisy,metrics:{candidates:total,inputs:xs.length,treeDepth:steps,controls:layouts[t]?.length||decode(t,0).length,budget}}
+}
+
+// Reuse the exact physical forward model in explanations. Including intermediate
+// values makes a projection (for instance a sign-only sensor) inspectable.
+export function calculation(p,id,x){
+  const t=p.type,m=p.models[id], q=transform(t,x)
+  const y=response(t,p.level,m,q,x)
+  const [a,b,c,d,mask]=m
+  const [u,v,w]=q
+  switch(t){
+    case 'linear': return '三项相加为 '+a*u+' + ('+b*v+') + ('+c+') = '+y
+    case 'threshold':return '线性部分为 '+(a*u+b*v+c)+'，整流平方后为 '+y
+    case 'period':return '(t + φ) mod T = '+((x+b)%a)+'，脉宽是 '+c
+    case 'logic':{
+      const [A,B,C,D,E]=bits(x^mask,5)
+      return '两侧括号分别为 '+op(a,A,B)+' 和 '+op(c,C,op(b,D,E))+'，再做 '+gates[d]+' 运算'
+    }
+    case 'state':{
+      const trace=[0]
+      for(const bit of q)trace.push((a*trace.at(-1)+b*bit+c)%7)
+      return '内部状态 '+trace.join(' → ')
+    }
+    case 'particle':return '两项力分别为 '+Math.round(120*a*v/(u**b))+' 和 '+c*(u-3)+'，合力 '+y
+    case 'lattice':return 'X = '+u+'，Y = '+v+'，S = '+w+'，E = '+y
+    case 'ising':return 's = '+u+'，N = '+v+'，D = '+w+'，ΔE = '+y
+    case 'ca':return '完整末态 '+bits(y,7).join('')
+    case 'noise':return '命中率 '+y+'%'
+  }
 }

@@ -73,12 +73,11 @@ export async function obtain(request){
   const spec={variant:'',...rest}
   if(!spec.seed){
     const match=item=>item.key===spec.key&&item.level===spec.level&&item.variant===spec.variant
-    const ready=stock.find(match)||reserve.find(item=>match(item)&&!request.used?.includes(code(item)))
+    const ready=stock.find(match)||reserve.find(item=>match(item)&&!used?.includes(code(item)))
     spec.seed=ready?.seed||randomSeed()
     if(ready){stock=stock.filter(v=>v!==ready);reserve=reserve.filter(v=>v!==ready)}
     schedule({key:spec.key,level:spec.level,variant:spec.variant,seed:randomSeed()})
   }
-  await prepare()
   const id=code(spec)
   const p=bank.get(id)||await run(spec)
   if(!spec.daily)bank.delete(id)

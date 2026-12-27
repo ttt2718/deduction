@@ -1,3 +1,4 @@
+import {pathToFileURL} from 'node:url'
 import * as c from '../modes/circuit.js'
 import assert from 'node:assert/strict'
 
@@ -8,6 +9,11 @@ const pack=xs=>xs.reduceRight((n,x)=>n*2+Number(x),0)
 // Independent state representation, transitions and path counting. Distinct
 // action labels imply distinct paths even if they eventually converge.
 export function verifyCircuit(p,full){
+  assert.equal(new Set(p.lamp.map(([op,a,b])=>op+' '+(op===3?a:[a,b].sort().join(',')))).size,p.lamp.length)
+  assert(c.validate(p,c.initial(p)))
+  assert(!c.validate(p,{moves:[p.n]}))
+  assert(!c.validate(p,{moves:Array(p.limit+1).fill(0)}))
+  assert(!c.check(p,{}).ok)
   const bits=Array.from({length:p.n+p.reg.length},(_,i)=>Math.floor(p.start/2**i)%2)
   const goals=xs=>pack([...gates(p.lamp,xs),...xs.slice(p.n)])
   const layer0=new Map([[bits.join(''),{bits,ways:1,route:[]}]])
@@ -19,6 +25,7 @@ export function verifyCircuit(p,full){
       assert.equal(hits[0].ways,1)
       const s={moves:hits[0].route}
       assert(c.check(p,s).ok)
+      if(full)assert.deepEqual(s.moves,c.solution(p))
       assert(!c.check(p,c.initial(p)).ok)
       if(full){
         assert(c.hint(p,s,5).includes(s.moves.map(i=>'ABC'[i]).join(' → ')))
@@ -66,4 +73,4 @@ export function testCircuit(count){
   for(let L=1;L<=7;L++) verifyCircuit(c.generate('0',L),true)
   console.log('Circuit',count,'in',Date.now()-t,'ms',report)
 }
-if(process.argv[1]?.endsWith('/circuit.js')) testCircuit(Number(process.argv[2]||10000))
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url) testCircuit(Number(process.argv[2]||10000))

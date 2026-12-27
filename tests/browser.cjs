@@ -17,7 +17,7 @@ function serve(root){
 }
 const output=process.env.SHOTS||'/tmp'
 async function launch(target=process.env.BROWSER||'chromium'){
- const b=target==='webkit'?await webkit.launch():await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',args:['--no-sandbox']})
+ const b=target==='webkit'?await webkit.launch({executablePath:process.env.WEBKIT_PATH}):await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--no-sandbox']})
  return b
 }
 async function screenshots(page){
@@ -52,4 +52,4 @@ if(require.main===module)(async()=>{
  await screenshots(p)
  }finally{await b.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;server?.close()})
-module.exports={serve,launch,url:()=>base,stop:()=>server?.close()}
+module.exports={serve,launch,url:()=>base,stop:()=>{server?.close();server?.closeAllConnections();server=null}}

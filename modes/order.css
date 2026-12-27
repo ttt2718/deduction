@@ -44,3 +44,5 @@
 @media(min-width:790px){.m-order .o-layout{grid-template-columns:1.08fr 1fr}}
 @media(min-width:790px) and (min-height:790px){.m-order .o-location{position:sticky;top:calc(var(--top) + 12px)}}
 @media(max-width:380px){.m-order .o-layout>section{padding:12px}.m-order .o-seat .o-label{font-size:11px}.m-order .o-who,.m-order .o-pool button{font-size:14px}}
+.m-order .o-find{min-height:38px;color:var(--accent);background:var(--tint);font-size:13px;font-weight:550;border-radius:11px;padding:0 10px;margin-left:auto}
+.m-order .o-stage{margin-top:12px}

@@ -1,23 +1,23 @@
 import {rng} from '../core.js'
-import {seq,num,refs,trim,trace,names} from './dossier.js'
+import {seq,num,refs,trim,trace,names,trackMotion} from './dossier.js'
 export const variants=[['gallery','展柜失窃'],['archive','档案泄露'],['mobile','移动展车']]
 const settings={
   gallery:{
-    titles:['深海馆的空展柜','闭馆后的回声','新展前夜','一枚失落的星'],
+    titles:['深海馆的空展柜','封存时刻','新展前夜','失物编号'],
     things:['蓝晶标本','远洋徽章','观测手稿','古币样本','彗星吊坠','青釉杯'],
     tools:['镊夹','折尺','磁环','套筒','吸盘','探针'],
     action:'独自从中厅的展柜取走了',verb:'取走藏品',
     rule:'取走藏品只需一个时段，行动时必须身处中厅。'
   },
   archive:{
-    titles:['未登记的副本','静默阅览室','深夜的存取记录','密卷回声'],
+    titles:['未登记的副本','静默阅览室','异常的存取记录','密卷回声'],
     things:['航图底稿','未公开的星表','探测器蓝图','极地勘测图','修复配方','馆藏目录'],
     tools:['纸带机','影印仪','微缩镜','扫描笔','刻录机','投影台'],
     action:'独自在中厅非法复制了',verb:'启动复制',
     rule:'复制占用连续两个时段，两段都必须在中厅。填报开始时刻，痕迹由启动时的涂层决定，最后一个时段不能启动。'
   },
   mobile:{
-    titles:['消失在巡展途中','凌晨的移动展车','巡游终点','流动展厅'],
+    titles:['消失在巡展途中','流转的保管箱','巡游终点','流动展厅'],
     things:['月岩切片','黄铜星盘','航海日记','极光底片','青铜鸟','火山灰样本'],
     tools:['滑扣','升降杆','绞盘','旋柄','转盘','机械爪'],
     action:'独自从巡展车上取走了',verb:'取走展品',
@@ -82,7 +82,7 @@ function build(seed,l,variant,r){
     }
   }
   for(let j=0;j<k;j++)if(!p.people.some(a=>a.access.includes(j)))r.pick(p.people).access.push(j)
-  p.rules='只有一人行动，且未借用他人的工具。'+scene.rule+' 每人只能使用自己有权限的工具，工具始终随身。每次行动会留下且只留下一种显色粉末，按涂层查表。\n\n地图、轨迹、权限及显色表可靠。卷宗中的设备记录都为真，行动者的证言为假，其余人只说真话。每人一条证言。一个复合陈述只判断整体真假。动机仅用于理解案情。\n\n选定人、时、工具、粉末，再勾选足够且没有多余项的证据链。基础表格默认可用。'
+  p.rules='只有一人行动，且未借用他人的工具。'+scene.rule+' 所有工具都与目标同处一室，只能由有权限的人操作。每次行动会留下且只留下一种显色粉末，按涂层查表。\n\n地图、轨迹、权限及显色表可靠。卷宗中的设备记录都为真，行动者的证言为假，其余人只说真话。每人一条证言。一个复合陈述只判断整体真假。动机仅用于理解案情。\n\n选定人、时、工具、粉末，再勾选足够且没有多余项的证据链。基础表格默认可用。'
   return p
 }
 function atom(p,w,a){
@@ -319,7 +319,16 @@ export function hint(p,s,level,focus=''){
   if(level===1)return '建议先核对「'+label+'」。'+(issue?'你的选择与现场表格不相容。':'把路线、工具权限和显色表放在一起看。')
   if(level===2)return (ids.length?'同时检查 '+refs(ids)+'，再对照现场信息。':'仅凭现场表格就能排除部分候选。')+'留意「'+label+'」的选项。'
   if(level===3)return (issue||'分别假定每位可能的行动者。')+' 每种情况下，把行动者的整条证言取假，其他人的整条证言取真。'+(ids.length?'看看 '+refs(ids)+' 是否还能同时成立。':'先查在场条件与权限，再按涂层查粉末。')
-  const path=trace(sub,ids,tests)
+  const path=trace(sub,ids,tests,(u,v,j)=>{
+    if(!v.length){
+      const c=p.clues[j]
+      if(c.speaker===-1)return '余下所有组合都使设备记录为假'
+      const who=people[c.speaker].name
+      const branches=[...new Set(u.map(x=>x.person===c.speaker?'是行动者却说真话':'是无辜者却说假话'))]
+      return who+branches.join('，或')+'，构成矛盾'
+    }
+    return fields.filter(f=>u.some(x=>x[f]!==u[0][f])&&v.every(x=>x[f]===v[0][f])).map(f=>at(p,f,v[0][f])).join('、')
+  })
   const assumption=label+(rejected?'是':'不是')+at(p,field,target)
   return '假定'+assumption+'。\n只按在场条件、工具权限和显色表，有 '+sub.length+' 组可行组合。'+(ids.length?'逐条保留相容的组合\n'+path.join('\n'):'')+'\n\n没有组合满足假设，故「'+assumption+'」不成立。'+(ids.length?'\n\n'+ids.map(i=>'#'+num(i)+' '+(p.clues[i].speaker===-1?'设备记录':p.people[p.clues[i].speaker].name)+' · '+clueText(p,p.clues[i])).join('\n'):'')
 }
@@ -334,10 +343,10 @@ function mapPanel(p,cursor) {
     <div class="c-map">
     ${rooms.map((title,r)=>{
       const group=people.filter(person=>person.path[cursor]===r).map(a=>a.name)
-      return `<div class="c-room c-r${r} ${target[cursor]===r?'c-focus':''}"><b>${title}</b><div>${group.length?group.map(x=>'<span>'+x+'</span>').join(''):'—'}</div></div>`
+      return `<div class="c-room c-r${r} ${target[cursor]===r?'c-focus':''}"><b>${title}</b><div>${group.length?group.map(x=>'<span data-track="'+x+'">'+x+'</span>').join(''):'—'}</div></div>`
     }).join('')}
     </div>
-    <div class="c-caption"><span><i></i> ${isMobile?'展车':'设备'}所在房间</span><span>当前涂层 · ${layers[p.layer[cursor]]}</span></div>
+    <div class="c-caption"><span><i></i> ${isMobile?'展车':p.v==='archive'?'复制台':'展柜'}所在房间</span><span>当前涂层 · ${layers[p.layer[cursor]]}</span></div>
     <div class="c-strip" aria-label="切换现场时刻">${times.map((t,j)=>`<button data-cursor="${j}" aria-pressed="${cursor===j}">${t}</button>`).join('')}</div>
   </section>`
 }
@@ -365,7 +374,7 @@ function chromePanel(p,cursor){
 function peoplePanel(p){
   return `<section class="panel c-roster">
     <div class="c-heading"><h3>人员与权限</h3><span>点姓名查动机</span></div>
-    <p class="c-note">每人只能使用列出的随身工具。动机只能帮助理解案情。</p>
+    <p class="c-note">每人只能使用列出的工具。动机只能帮助理解案情。</p>
     ${p.people.map((a,i)=>`<button data-person="${i}"><span><b>${a.name}</b><small>${a.role}</small></span><span>${a.access.map(k=>p.tools[k].name).join('、')}</span><span class="muted">›</span></button>`).join('')}
   </section>`
 }
@@ -437,21 +446,24 @@ export function mount(el,p,s,ctx){
       if(el.getBoundingClientRect().top<0)el.scrollIntoView({block:'start'})
     }
     if('cursor'in b){
+      const jump=tab===1||e.target.closest('.c-scroll')
+      const animate=!jump&&Math.abs(cursor-Number(b.cursor))===1?trackMotion(el):null
       const scroller=el.querySelector('.c-scroll'), scroll=scroller?.scrollLeft||0
-      cursor=+b.cursor;draw()
+      cursor=+b.cursor
+      if(jump)tab=0
+      draw()
       const pane=el.querySelector('.c-scroll'), col=pane.querySelector('thead .c-here')
       pane.scrollLeft=scroll
       if(col.offsetLeft+col.offsetWidth>scroll+pane.clientWidth)pane.scrollLeft=col.offsetLeft+col.offsetWidth-pane.clientWidth
       else if(col.offsetLeft<scroll+52)pane.scrollLeft=col.offsetLeft-52
       const time=el.querySelector('.c-strip [aria-pressed=true]')
       if(time)time.parentNode.scrollLeft=time.offsetLeft+time.clientWidth/2-time.parentNode.clientWidth/2
-      if(tab===1&&innerWidth<790){
-        tab=0;draw();el.querySelector('.c-location').scrollIntoView({block:'start'})
-      }
+      if(jump)el.querySelector('.c-location').scrollIntoView({block:'start'})
+      else animate?.()
     }
     if('person'in b){
       const x=p.people[+b.person]
-      ctx.show(x.name+' · '+x.role,'可能的动机\n'+x.motive+'。动机不能用作定案证据。\n\n随身工具\n'+x.access.map(i=>p.tools[i].name).join('、')+'\n\n路线\n'+x.path.map((room,t)=>p.times[t]+'　'+rooms[room]).join('\n'))
+      ctx.show(x.name+' · '+x.role,'可能的动机\n'+x.motive+'。动机不能用作定案证据。\n\n工具权限\n'+x.access.map(i=>p.tools[i].name).join('、')+'\n\n路线\n'+x.path.map((room,t)=>p.times[t]+'　'+rooms[room]).join('\n'))
     }
     if('select'in b){
       const j=+b.select

@@ -1,3 +1,4 @@
+import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import * as lab from '../modes/lab.js'
 import {decode,encode,layouts,best} from '../modes/lab-models.js'
@@ -77,6 +78,11 @@ function campaign(p,detailed){
   let s=lab.initial(p), w=lab.posterior(p,[])
   if(detailed)verifyFunctions(p)
   assert(!lab.check(p,s).ok)
+  assert(lab.validate(p,s))
+  assert(!lab.validate(p,{...s,x:-1}))
+  assert(!lab.validate(p,{...s,ref:p.models.length}))
+  assert(!lab.validate(p,{...s,chosen:1.5}))
+  assert(!lab.validate(p,{...s,obs:[[0,'n',-1]]}))
   if(!p.noisy){
     assert.equal(new Set(p.table.map(row=>row.join(','))).size,p.models.length)
     assert.equal(verifyTree(p,p.models.map((_,i)=>i),p.budget),p.metrics.treeDepth)
@@ -103,6 +109,14 @@ function campaign(p,detailed){
   else {assert(result.ok);assert.equal(p.secret,i)}
   const review=lab.hint(p,s,5)
   assert(review.includes(p.texts[p.secret]))
+  assert(lab.validate(p,JSON.parse(JSON.stringify(s))))
+  if(!p.noisy){
+    const exclusions=[...review.matchAll(/#(\d+)/g)].map(match=>+match[1]-1)
+    assert.equal(exclusions.length,p.models.length)
+    assert.equal(new Set(exclusions).size,p.models.length)
+    assert.equal(exclusions[0],p.secret)
+    assert.equal(lab.sample(p,s),s)
+  }
   if(detailed){
     for(let k=0;k<w.length;k++){
       assert.equal(lab.check(p,{...s,chosen:k}).ok,w[k]>=.95)
@@ -135,7 +149,7 @@ export function testLab(n=10000,noisyCount=1000){
   }
   console.log('Lab',n,'+',noisyCount,'in',Date.now()-t,'ms',levels,noise)
 }
-if(process.argv[1]?.endsWith('/lab.js')){
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   testLab(+process.argv[2]||10000,+process.argv[3]||1000)
   if(process.argv[4]!=='skip-circuit') testCircuit(+process.argv[2]||10000)
 }

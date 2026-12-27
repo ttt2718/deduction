@@ -158,7 +158,7 @@ export function generate(seed,level,variant='') {
   const joint=variant==='joint'||(variant!=='roles'&&level>=4)
   const names=r.shuffle(theme[1].split(' ')).slice(0,n), job=theme[2], act=theme[3]
   const rules='恰有 '+count+' 名真话者、'+(n-count)+' 名假话者。真话者说的每一句都成立，假话者说的每一句都不成立。沉默者也有身份。'+(joint?'\n只有一人'+act+'，即「'+job+'」。此人可能说真话，也可能说假话。':'')+
-   '\n\n「若甲则乙」只在甲成立、乙不成立时为假；「或」允许两者都真。括号说明范围。\n\n自指与互引采用同时求解。把第 i 句的真假记作变量，它必须同时等于句子内容的真值和说话者的身份。「本句为真」读作当前句的真值；「某人的发言为真」与那个人是真话者等价，没有先后顺序。\n\n点身份标记，再点取消。问号可查看该人的身份推导。'
+   '\n\n「若甲则乙」只在甲成立、乙不成立时为假；「或」允许两者都真。括号说明范围。\n\n自指与互引采用同时求解。把第 i 句的真假记作变量，它必须同时等于句子内容的真值和说话者的身份。「本句为真」读作当前句的真值；「某人的发言为真」与那个人是真话者等价，没有先后顺序。\n\n点身份标记，再点取消。证词中的姓名可跳到对应的人物卡。问号可查看该人的身份或行动推导。'
   const p={n,names,joint,job,act,name:theme[0],count,level,variant,rules}
   p.world=r.pick(worlds(p))
   let best
@@ -251,6 +251,28 @@ function hittingSet(rows,available) {
   visit(active,[])
   return best
 }
+// Unary projections make statements teachable. A variable is forced only when
+// every still viable assignment has its same value.
+function backbone(p,ws) {
+  const fixed=[]
+  if(!ws.length)return fixed
+  for(let i=0;i<p.n;i++) {
+    const v=role(ws[0],i)
+    if(ws.every(w=>role(w,i)===v))fixed.push(p.names[i]+'是'+identity(v))
+    if(p.joint&&ws.every(w=>actor(w)===i))fixed.push(p.names[i]+'是'+p.job)
+  }
+  return fixed
+}
+function implication(p,c) {
+  const [op,a,b]=c.f,s=p.names[c.speaker]
+  if(op==='r'||op==='u')return s+'与'+p.names[a]+'的身份相同。'
+  if(op==='n'&&['r','u'].includes(a[0]))return s+'与'+p.names[a[1]]+'的身份相反。'
+  if(['e','x'].includes(op)&&a[0]==='u'&&a[1]===c.speaker) {
+    return '若'+s+'说真话，本句为真；若说假话，本句为假。代入两种身份都要求「'+sentence(p,b,c.speaker)+'」为'+(op==='e'?'真。':'假。')
+  }
+  if(op==='j')return s+'是真话者，当且仅当'+p.names[a]+'是'+p.job+'。'
+  return ''
+}
 function chain(p,list,ids,example=false) {
   const out=[]
   let ws=list,used=ids.slice()
@@ -261,7 +283,10 @@ function chain(p,list,ids,example=false) {
       if(kept.length<best) {best=kept.length;next=kept;j=i}
     }
     const c=p.clues[j]
-    out.push(label(j)+' '+p.names[c.speaker]+'「'+sentence(p,c.f,c.speaker)+'」\n'+ws.length+' → '+next.length+' 种')
+    const before=backbone(p,ws), fixed=backbone(p,next).filter(t=>!before.includes(t))
+    const method=implication(p,c)
+    out.push(label(j)+' '+p.names[c.speaker]+'「'+sentence(p,c.f,c.speaker)+'」\n'+
+      (method?method+'\n':'')+ws.length+' → '+next.length+' 种'+(fixed.length?'，因此'+fixed.join('、')+'。':''))
     if(example&&ws.length<=3&&!next.length) {
       for(const w of ws)out.push('例如，'+describe(p,w).replaceAll('\n','，')+'。此时'+p.names[c.speaker]+'是'+identity(role(w,c.speaker))+'，但这句为'+(value(c.f,w)?'真':'假')+'。')
     }
@@ -282,19 +307,26 @@ function diagnosis(p,s,focus) {
   const sign=c=>read(p.world,c)?1:-1
   const mistakes=cells.filter(c=>c.mark&&sign(c)!==c.mark)
   const requested=cells.find(c=>(c.j?'j':'r')+c.i===focus)
-  const pool=requested?[requested]:mistakes.length?[mistakes[0]]:cells.filter(c=>c.j?s.pick===-1&&sign(c)===1:!c.mark)
+  const pool=requested?[requested]:mistakes.length?[mistakes[0]]:cells.filter(c=>!c.mark&&(!c.j||s.pick===-1))
   if(!pool.length)return null
   let best
   const facts=mistakes.length?[]:cells.filter(c=>c.mark&&c!==requested)
   const all=worlds(p).filter(w=>facts.every(c=>read(w,c)===(c.mark===1)))
   const available=indices(p.clues.length)
-  const failures=all.map(w=>rejects(p,w))
+  // Treat every unmarked actor symmetrically. Considering only the actual actor
+  // here would leak the answer whenever the first hint directs attention to a name.
+  const distinct=new Map()
+  const failures=all.map(w=>{
+    const ids=rejects(p,w),k=ids.join('.')
+    if(!distinct.has(k))distinct.set(k,ids)
+    return distinct.get(k)
+  })
   for(const cell of pool) {
     const rows=[],list=[]
     for(let i=0;i<all.length;i++)if(read(all[i],cell)!==read(p.world,cell)) {
       rows.push(failures[i]);list.push(all[i])
     }
-    const ids=hittingSet(rows,available)
+    const ids=hittingSet([...new Set(rows)],available)
     const cost=ids.length*10+ids.reduce((v,i)=>v+complexity(p.clues[i].f),0)
     if(!best||cost<best.cost)best={cost,cell,ids,list,facts,bad:mistakes.includes(cell),answer:sign(cell)===1}
   }
@@ -307,9 +339,16 @@ function method(f) {
   if(uses(f,'q'))return '先枚举满足总人数的分组，再数被点名几人里有几名真话者。不要忽略发言人也可能在名单里。'
   return '分别试发言人是真话者和假话者。第一种要求整句为真，第二种只要求整句为假，无需每个分句都假。'
 }
+const lastHint=new WeakMap()
 export function hint(p,s,level,focus='') {
   if(level===5)return completeProof(p)
-  const d=diagnosis(p,s,focus)
+  const key=JSON.stringify([s.roles,s.pick,s.ban,focus])
+  let cached=lastHint.get(p)
+  if(cached?.key!==key) {
+    cached={key,result:diagnosis(p,s,focus)}
+    lastHint.set(p,cached)
+  }
+  const d=cached.result
   if(!d)return '身份和行动均已确定，可以提交。'
   const {cell,ids,list,facts,bad,answer}=d
   const person=p.names[cell.i],target=cell.j?p.job:'真话者'
@@ -361,6 +400,10 @@ export function mount(el,p,s,ctx) {
   const top='<section class="panel t-summary"><div class="t-count">'+item('真话者',yes,count,'t-yes')+item('假话者',no,n-count,'t-no')+'</div>'+
     '<p>每人说的每句都与其身份一致。'+(joint?'恰有一人'+p.act+'，请找出这名'+job+'。':'沉默者同样需要判断身份。')+'</p></section>'
   const why=(i,act=false)=>ctx.noHints?'':'<button class="t-why" data-why="'+(act?'j':'r')+i+'" aria-label="解释'+names[i]+(act?'的行动':'的身份')+'">'+qIcon+'</button>'
+  const people=text=>text.replace(new RegExp(names.join('|'),'g'),name=>{
+    const k=names.indexOf(name)
+    return '<button class="t-ref '+(s.roles[k]===1?'t-true':s.roles[k]===-1?'t-false':'')+'" data-person="'+k+'">'+name+'</button>'
+  })
   const cards=names.map((name,i)=>{
     const mark=s.roles[i]
     const lines=clues.map((c,j)=>{
@@ -368,7 +411,7 @@ export function mount(el,p,s,ctx) {
       const v=ctx.auto&&!ctx.noHints?local(c.f,s):0
       const contradiction=v&&mark&&v!==mark
       const status=v?'<small class="'+(contradiction?'t-bad':'')+'">按标记为'+(v===1?'真':'假')+(contradiction?' · 身份冲突':'')+'</small>':''
-      return '<div class="t-line"><span class="mono">'+label(j)+'</span><div>'+sentence(p,c.f,i)+'。'+status+'</div></div>'
+      return '<div class="t-line"><span class="mono">'+label(j)+'</span><div>'+people(sentence(p,c.f,i))+'。'+status+'</div></div>'
     }).join('')
     const action=joint?'<div class="t-action"><button data-pick="'+i+'" aria-pressed="'+(s.pick===i)+'">'+(s.pick===i?'已选为':'设为')+job+'</button><button data-ban="'+i+'" aria-pressed="'+s.ban.includes(i)+'">'+(s.ban.includes(i)?'已排除':'排除')+'</button>'+why(i,true)+'</div>':''
     return '<section class="panel t-card '+(mark===1?'t-trusted':mark===-1?'t-denied':'')+'"><div class="t-person">'+badge(i)+'<strong>'+name+'</strong><div class="t-roles"><button data-yes="'+i+'" aria-pressed="'+(mark===1)+'">真话</button><button data-no="'+i+'" aria-pressed="'+(mark===-1)+'">假话</button></div>'+why(i)+'</div>'+
@@ -378,6 +421,14 @@ export function mount(el,p,s,ctx) {
   el.onclick=e=>{
     const d=e.target.closest('button')?.dataset
     if(!d)return
+    if(d.person){
+      const card=el.querySelectorAll('.t-card')[Number(d.person)]
+      card.scrollIntoView({block:'center'})
+      if(card.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)card.animate([
+        {boxShadow:'0 0 0 3px var(--accent)'},{boxShadow:'0 0 0 3px transparent'}
+      ],{duration:1000})
+      return
+    }
     if(d.why){ctx.why(d.why);return}
     if(d.yes||d.no) {
       const i=Number(d.yes||d.no),v=d.yes?1:-1

@@ -105,12 +105,13 @@ function evaluate(p,z){
 }
 const cost=d=>!isFinite(d)?'不可达':d+' 步'
 export function check(p,s){
-  if(s.moves.length>p.limit||s.moves.some(a=>!Number.isInteger(a)||a<0||a>=p.n)) return {ok:false,message:'步数或开关编号无效，请重置。'}
+  if(!validate(p,s)) return {ok:false,message:'步数或开关编号无效，请重置。'}
   const bad=mismatches(p,current(p,s))
   if(!bad.length) return {ok:true,message:'全部 '+(p.lamp.length+p.reg.length)+' 个目标同步达成，恰好走完唯一最短路径。'}
   return {ok:false,complete:s.moves.length===p.limit,message:bad.join('、')+' 仍未对齐。'+(s.moves.length===p.limit?'步数已用尽，可以撤销几步再试。':'请在剩下的 '+(p.limit-s.moves.length)+' 步内对齐。')}
 }
 export function hint(p,s,l,focus=''){
+  if(!validate(p,s))return '非法开关记录，请先复位。'
   const z=current(p,s), left=p.limit-s.moves.length, bad=mismatches(p,z)
   const start=explore(p,p.start), route=start.route(p.goal)
   if(l===5){
@@ -163,7 +164,7 @@ function gateSvg(p,z,g,i,reg,old){
   return `<g transform="translate(0 ${i*49})">
   ${input(a,unary?22:12,unary?22:15)}${unary?'':input(b,32,29)}
   <g class="gate">${shapes[op]}</g><text x="${unary?86:100}" y="26" text-anchor="middle">${OPS[op]}</text>
-  <g class="${signal(g,z)?'lit':''}"><path class="trace" d="M134 22H${reg?151:185}"/>${reg?'<rect x="151" y="11" width="29" height="22" rx="4" class="latch"/><text x="165" y="26" text-anchor="middle">D</text>':''}</g>
+  <g class="${signal(g,z)?'lit':''}"><path class="trace" d="M134 22H${reg?151:185}"/>${reg?'<rect x="151" y="11" width="29" height="22" rx="4" class="latch"/><text x="165" y="26" text-anchor="middle">D'+signal(g,z)+'</text>':''}</g>
   <text x="203" y="27" text-anchor="middle">${out}</text>
   <g class="${value?'lit':''}"><circle cx="230" cy="22" r="6" class="${prev!==value?'spark':''}"/><text x="245" y="27">${value}</text></g>
   <text x="271" y="27" class="divider">→</text><rect x="291" y="10" width="23" height="24" rx="6" class="${good?'match':'seek'}"/>

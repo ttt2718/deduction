@@ -67,3 +67,9 @@
 .m-lab .lab-scope .lab-ref-point{fill:#ada5ff}
 .m-lab .lab-scope .lab-ref-line{stroke:#ada5ff;stroke-dasharray:2 3}
 @media(max-width:350px){.m-lab .lab-actions .chip{padding-inline:6px;font-size:12px}}
+.m-lab .lab-particles{display:block;max-width:360px;width:100%;margin:4px auto 0;text-anchor:middle;font:600 13px ui-monospace,monospace;fill:var(--panel)}
+.m-lab .lab-trace{margin-top:10px;font-size:13px;text-align:center;color:var(--muted)}
+.m-lab .lab-trace b{display:inline-block;margin-top:4px;letter-spacing:.055em;color:var(--ink);font:600 15px ui-monospace,monospace}
+.m-lab .lab-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:5px}
+.m-lab .lab-strip i{background:var(--soft);color:var(--muted);font:600 13px/1.8 ui-monospace,monospace;border-radius:5px}
+.m-lab .lab-strip i.live{background:var(--accent);color:var(--panel)}

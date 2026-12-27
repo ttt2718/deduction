@@ -176,6 +176,12 @@ if(process.argv[3]!=='grid')truth(Number(process.argv[2]||10000))
 function verifyTruthHints(p) {
   const s=T.initial(p)
   for(let k=1;k<=5;k++)assert.ok(T.hint(p,s,k).length>4)
+  const lesson=T.hint(p,s,4)
+  if(p.joint&&lesson.endsWith(p.job+'。')) {
+    const i=p.names.findIndex(n=>lesson.includes('所以'+n))
+    assert.ok(i>=0)
+    assert.ok(lesson.endsWith(p.names[i]+(i===T.actor(p.world)?'是':'不是')+p.job+'。'))
+  }
   const i=p.n-1,yes=T.role(p.world,i)
   s.roles[i]=yes?-1:1
   const correction=T.hint(p,s,4)

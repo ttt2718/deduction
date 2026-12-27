@@ -36,8 +36,19 @@ export const clock=sec=>[...(sec>=3600?[Math.floor(sec/3600)]:[]),Math.floor(sec
 export const logo=`<svg width="39" height="39" viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M1 30 17 2h7L8 30l3.5 6Z"/><path fill="#287e80" d="M26 3 40 29l-4 7H13l-3.5-6H30L22 16l3.5-6L35 27h.6L23 5z"/><path fill="currentColor" d="m12 28 8-14 8 14h-7l-1-2-1 2z"/></svg>`
 let timer
 export function toast(msg){
-  const box=$('#toast');box.textContent=msg;box.classList.add('visible')
-  clearTimeout(timer);timer=setTimeout(()=>box.classList.remove('visible'),2500)
+  const dialog=$('#modal')
+  let box=$('#toast')
+  if(dialog.open){
+    box=dialog.querySelector('.inline-toast')
+    if(!box){
+      box=document.createElement('div')
+      box.className='inline-toast'
+      box.setAttribute('role','status')
+      dialog.querySelector('.sheetHead').append(box)
+    }
+  }
+  box.textContent=msg;box.classList.add('visible')
+  clearTimeout(timer);if(box.id!=='toast')$('#toast').classList.remove('visible');timer=setTimeout(()=>box.classList.remove('visible'),2500)
 }
 export function show(title,body='',footer=''){
   const m=$('#modal')
