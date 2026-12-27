@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deduction · 推理游戏</title>
+<meta name="description" content="六种离线逻辑推理游戏。在证词、矩阵和实验台之间，找到唯一的解释。">
+<meta name="theme-color" content="#f7f8f6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Deduction">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="assets/mark.svg">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('dd-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}</script>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./modes/grid.css">
+<link rel="stylesheet" href="./modes/truth.css">
+<link rel="stylesheet" href="./modes/lab.css">
+<link rel="stylesheet" href="./modes/order.css">
+<link rel="stylesheet" href="./modes/case.css">
+<link rel="stylesheet" href="./modes/circuit.css">
+</head>
+<body>
+<div id="app"><div class="loading"><img src="assets/mark.svg" width="52" alt=""><strong>Deduction</strong></div></div>
+<dialog id="modal" aria-labelledby="sheetTitle"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" hidden accept=".json,application/json" id="import">
+<script type="module" src="app.js"></script>
+</body></html>
