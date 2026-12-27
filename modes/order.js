@@ -1,5 +1,5 @@
 import {rng} from '../core.js'
-import {seq,num,refs,trim,trace,names} from './dossier.js'
+import {seq,num,refs,trim,trace,names,trackMotion} from './dossier.js'
 
 export const variants=[['line','线性排列'],['circle','圆桌座位'],['time','时间安排'],['room','房间分配'],['plane','二维空间']]
 const styles={
@@ -315,7 +315,7 @@ export function mount(el,p,s,ctx){
     const title=occupant===-1?marked?'已排除':'空位':people[occupant]
     return `<button class="o-seat ${chosen?'chosen':occupant!==-1?'filled':''} ${marked?'removed':''}" data-slot="${j}" style="${style}" aria-label="${c.title} ${tags[c.sym]} ${title}">
       <span class="o-label"><i>${tags[c.sym]}</i> ${c.title}</span>
-      <span class="o-who">${occupant!==-1?people[occupant]:marked?'×':chair}</span>
+      <span class="o-who" ${occupant!==-1?'data-track="'+occupant+'"':''}>${occupant!==-1?people[occupant]:marked?'×':chair}</span>
       ${occupant!==-1&&marked?'<b>×</b>':''}
     </button>`
   }
@@ -361,7 +361,9 @@ export function mount(el,p,s,ctx){
         }
       }
     }
+    const animate=tool==='put'&&!drag&&old!==-1?trackMotion(el):null
     ctx.set(next)
+    animate?.()
   }
   draw()
   let gesture=null,suppress=0

@@ -19,7 +19,7 @@ function save(){
 function saveError(){toast('本地保存失败，请在设置中导出存档')}
 function tick(){
   const t=Date.now()
-  if(g&&!document.hidden)g.elapsed+=Math.min(5,(t-lastTick)/1000)
+  if(g&&!document.hidden)g.elapsed+=Math.max(0,Math.min(5,(t-lastTick)/1000))
   lastTick=t
   if($('#clock')&&g)$('#clock').textContent=clock(g.elapsed)
 }
@@ -107,7 +107,7 @@ async function begin(request,restart=false){
   const {key,level,seed,variant='',daily:date}=request
   const spec={key,level,seed,variant,...date&&{daily:date}}
   const old=seed&&d.sessions[code(spec)]
-  if(old&&!restart&&old.p){activate(old);return}
+  if(old&&!restart&&old.p){if(date)old.spec.daily=date;activate(old);return}
   if(!old&&Object.keys(d.sessions).length>=100){
     explain('暂存已满','你已有 100 局未完成的挑战，请先完成或移除其中一局。',btn('tab:在玩','整理题册'));return
   }
@@ -170,7 +170,7 @@ function branch(keep){
   if(!g.base)return
   const {s,undo,redo}=g.base
   g.base=null;g.undo=undo;g.redo=redo
-  if(keep){g.undo.push(s);g.redo=[]}else g.s=s
+  if(keep){g.undo.push(s);if(g.undo.length>90)g.undo.shift();g.redo=[]}else g.s=s
   g.depth=0;close();save();refresh()
 }
 function options(){
@@ -205,7 +205,8 @@ function submit(){
   }
   if(!d.settings.mute)clickSound(true)
   const finished=g;latest=finished
-  record(d,{...info(),state:g.s,note:g.note})
+  record(d,{...info(),state:g.s,note:g.note,trail:g.undo.slice(-90)})
+  if(d.history[30])delete d.history[30].trail
   delete d.sessions[id];g=null;save();render(true)
   show('推理完成',`<div class="success">${icon('trophy',46)}<h3>${esc(finished.p.name)}</h3><p>${ranks[finished.spec.level]} · ${clock(finished.elapsed)} · ${finished.hints?'提示 '+finished.hints+' 次':'无提示'} · ${finished.errors?'修正 '+finished.errors+' 次':'一次通过'}</p></div><div class="proof">${esc(result.message)}</div>`,btn('review:0','解题复盘')+btn('next','下一题','primary'))
 }
@@ -218,7 +219,27 @@ async function review(i){
   const {p}=await obtain(parseCode(code(item)))
   if(seq!==token)return
   const e=engines[item.key]
-  explain('解题复盘 · '+p.name,[p.rules,'解题时间 '+clock(item.elapsed)+' · 提示 '+item.hints+' 次 · 修正 '+item.errors+' 次',item.note?'笔记\n'+item.note:'',e.hint(p,item.state||e.initial(p),5)].filter(Boolean).join('\n\n'),btn('close','完成')+btn('play:'+code(item),'重玩','primary'))
+  if(item.state&&!e.validate(p,item.state))return explain('无法复盘','战绩与题目版本不一致。')
+  explain('解题复盘 · '+p.name,[p.rules,'解题时间 '+clock(item.elapsed)+' · 提示 '+item.hints+' 次 · 修正 '+item.errors+' 次',item.note?'笔记\n'+item.note:'',e.hint(p,item.state||e.initial(p),5)].filter(Boolean).join('\n\n'),btn('close','完成')+(item.trail?.length?btn('replay:'+i,'我的步骤'):'' )+btn('play:'+code(item),'重玩','primary'))
+}
+async function replay(i){
+  const item=d.history[i],seq=++token
+  const {p}=await obtain(parseCode(code(item)))
+  if(seq!==token)return
+  const e=engines[item.key],steps=[...item.trail,item.state]
+  if(!steps.every(s=>e.validate(p,s)))return explain('无法回放','步骤与题目版本不一致。仍可通过战绩查看解题证明。')
+  show('我的步骤 · '+p.name,'<div id="movie" class="m-'+item.key+'" inert></div>',
+    '<div class="seek"><button class="chip" id="prev">上一步</button><input type="range" min="0" max="'+(steps.length-1)+'" aria-label="回放进度" id="seek"><button class="chip" id="next">下一步</button></div><span class="small muted" id="frame"></span>'+btn('review:'+i,'解题证明'))
+  const draw=k=>{
+    const count=steps.length-1
+    $('#seek').value=k;$('#prev').disabled=k===0;$('#next').disabled=k===count
+    $('#frame').textContent='第 '+k+' / '+count+' 步'
+    e.mount($('#movie'),p,steps[k],{auto:d.settings.auto,noHints:true,assuming:false})
+  }
+  $('#seek').oninput=ev=>draw(+ev.target.value)
+  $('#prev').onclick=()=>draw(+$('#seek').value-1)
+  $('#next').onclick=()=>draw(+$('#seek').value+1)
+  draw(steps.length-1)
 }
 function exportSave(){
   tick()
@@ -252,7 +273,7 @@ function offlineStatus(text){
   document.querySelectorAll('[data-offline]').forEach(n=>{n.innerHTML=icon('cloud',16)+' '+esc(text)})
 }
 function audit(){
-  if(!reg?.active){offlineStatus('离线资源尚未就绪');return}
+  if(!reg?.active){offlineStatus('离线资源尚未就绪');if(reg&&!reg.installing)update();return}
   offlineStatus('正在逐项核验离线资源…')
   reg.active.postMessage('audit')
 }
@@ -266,12 +287,14 @@ async function install(){
     function updateNotice(){
       if(reg.waiting&&navigator.serviceWorker.controller){
         waiting=true
+        if($('#modal [data-act=update]'))$('#modal [data-act=update]').textContent='应用更新'
         toast('新版本可用，请在设置中应用更新')
       }
     }
     reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',updateNotice))
     updateNotice()
-    await navigator.serviceWorker.ready;audit()
+    const cutoff=setTimeout(()=>{if(!reg.active)offlineStatus('首次缓存未完成，请联网后检查更新')},25000)
+    await navigator.serviceWorker.ready;clearTimeout(cutoff);audit()
   }catch{offlineStatus('离线缓存失败，请联网重试')}
 }
 async function update(){
@@ -282,7 +305,7 @@ async function update(){
   }
   try{
     if(!reg)return await install()
-    await reg.update();toast(reg.installing?'正在下载更新':'已检查更新')
+    await reg.update();toast(reg.waiting?'新版本已就绪':reg.installing?'正在下载更新':'已检查更新')
   }catch{toast('请联网后再试')}
 }
 async function action(cmd){
@@ -293,6 +316,7 @@ async function action(cmd){
     case 'tab':tab=x;go('library');break
     case 'moreList':limit+=30;render();break
     case 'review':return review(+x)
+    case 'replay':return replay(+x)
     case 'pick':choose(x);break
     case 'mix':choose('mix');break
     case 'start':d.settings.lastLevel=selected.level;d.settings.noHints=selected.noHints;return begin(selected)

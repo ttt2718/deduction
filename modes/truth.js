@@ -307,19 +307,26 @@ function diagnosis(p,s,focus) {
   const sign=c=>read(p.world,c)?1:-1
   const mistakes=cells.filter(c=>c.mark&&sign(c)!==c.mark)
   const requested=cells.find(c=>(c.j?'j':'r')+c.i===focus)
-  const pool=requested?[requested]:mistakes.length?[mistakes[0]]:cells.filter(c=>c.j?s.pick===-1&&sign(c)===1:!c.mark)
+  const pool=requested?[requested]:mistakes.length?[mistakes[0]]:cells.filter(c=>!c.mark&&(!c.j||s.pick===-1))
   if(!pool.length)return null
   let best
   const facts=mistakes.length?[]:cells.filter(c=>c.mark&&c!==requested)
   const all=worlds(p).filter(w=>facts.every(c=>read(w,c)===(c.mark===1)))
   const available=indices(p.clues.length)
-  const failures=all.map(w=>rejects(p,w))
+  // Treat every unmarked actor symmetrically. Considering only the actual actor
+  // here would leak the answer whenever the first hint directs attention to a name.
+  const distinct=new Map()
+  const failures=all.map(w=>{
+    const ids=rejects(p,w),k=ids.join('.')
+    if(!distinct.has(k))distinct.set(k,ids)
+    return distinct.get(k)
+  })
   for(const cell of pool) {
     const rows=[],list=[]
     for(let i=0;i<all.length;i++)if(read(all[i],cell)!==read(p.world,cell)) {
       rows.push(failures[i]);list.push(all[i])
     }
-    const ids=hittingSet(rows,available)
+    const ids=hittingSet([...new Set(rows)],available)
     const cost=ids.length*10+ids.reduce((v,i)=>v+complexity(p.clues[i].f),0)
     if(!best||cost<best.cost)best={cost,cell,ids,list,facts,bad:mistakes.includes(cell),answer:sign(cell)===1}
   }
@@ -332,9 +339,16 @@ function method(f) {
   if(uses(f,'q'))return '先枚举满足总人数的分组，再数被点名几人里有几名真话者。不要忽略发言人也可能在名单里。'
   return '分别试发言人是真话者和假话者。第一种要求整句为真，第二种只要求整句为假，无需每个分句都假。'
 }
+const lastHint=new WeakMap()
 export function hint(p,s,level,focus='') {
   if(level===5)return completeProof(p)
-  const d=diagnosis(p,s,focus)
+  const key=JSON.stringify([s.roles,s.pick,s.ban,focus])
+  let cached=lastHint.get(p)
+  if(cached?.key!==key) {
+    cached={key,result:diagnosis(p,s,focus)}
+    lastHint.set(p,cached)
+  }
+  const d=cached.result
   if(!d)return '身份和行动均已确定，可以提交。'
   const {cell,ids,list,facts,bad,answer}=d
   const person=p.names[cell.i],target=cell.j?p.job:'真话者'

@@ -32,3 +32,21 @@ export function trace(rows, ids, tests, describe) {
   return out
 }
 export const names='林砚 沈露 许棠 周澈 乔宁 苏禾 顾川 程芷 叶舟 韩枫 姚夕 季野 唐初 宋芽 罗屿 温青 白松 方岚 姜斐 宁月 周予 尹蓝'.split(' ')
+
+// Capture only named pieces already on the board. Running animations are
+// local to the remounted pieces and disappear with them on undo/navigation.
+export function trackMotion(el) {
+  if(!globalThis.matchMedia||matchMedia('(prefers-reduced-motion: reduce)').matches)return ()=>{}
+  const points=new Map()
+  for(const node of el.querySelectorAll('[data-track]'))points.set(node.dataset.track,node.getBoundingClientRect())
+  return ()=>{
+    for(const node of el.querySelectorAll('[data-track]')){
+      const old=points.get(node.dataset.track)
+      if(!old||!node.animate)continue
+      const box=node.getBoundingClientRect(),x=old.left-box.left,y=old.top-box.top
+      if(Math.abs(x)+Math.abs(y)<4)continue
+      node.animate([{transform:'translate('+x+'px,'+y+'px)'},{transform:'translate(0,0)'}],
+        {duration:220,easing:'cubic-bezier(.2,.65,.28,1)'})
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import {rng} from '../core.js'
-import {seq,num,refs,trim,trace,names} from './dossier.js'
+import {seq,num,refs,trim,trace,names,trackMotion} from './dossier.js'
 export const variants=[['gallery','展柜失窃'],['archive','档案泄露'],['mobile','移动展车']]
 const settings={
   gallery:{
@@ -343,7 +343,7 @@ function mapPanel(p,cursor) {
     <div class="c-map">
     ${rooms.map((title,r)=>{
       const group=people.filter(person=>person.path[cursor]===r).map(a=>a.name)
-      return `<div class="c-room c-r${r} ${target[cursor]===r?'c-focus':''}"><b>${title}</b><div>${group.length?group.map(x=>'<span>'+x+'</span>').join(''):'—'}</div></div>`
+      return `<div class="c-room c-r${r} ${target[cursor]===r?'c-focus':''}"><b>${title}</b><div>${group.length?group.map(x=>'<span data-track="'+x+'">'+x+'</span>').join(''):'—'}</div></div>`
     }).join('')}
     </div>
     <div class="c-caption"><span><i></i> ${isMobile?'展车':p.v==='archive'?'复制台':'展柜'}所在房间</span><span>当前涂层 · ${layers[p.layer[cursor]]}</span></div>
@@ -446,17 +446,20 @@ export function mount(el,p,s,ctx){
       if(el.getBoundingClientRect().top<0)el.scrollIntoView({block:'start'})
     }
     if('cursor'in b){
+      const jump=tab===1||e.target.closest('.c-scroll')
+      const animate=!jump&&Math.abs(cursor-Number(b.cursor))===1?trackMotion(el):null
       const scroller=el.querySelector('.c-scroll'), scroll=scroller?.scrollLeft||0
-      cursor=+b.cursor;draw()
+      cursor=+b.cursor
+      if(jump)tab=0
+      draw()
       const pane=el.querySelector('.c-scroll'), col=pane.querySelector('thead .c-here')
       pane.scrollLeft=scroll
       if(col.offsetLeft+col.offsetWidth>scroll+pane.clientWidth)pane.scrollLeft=col.offsetLeft+col.offsetWidth-pane.clientWidth
       else if(col.offsetLeft<scroll+52)pane.scrollLeft=col.offsetLeft-52
       const time=el.querySelector('.c-strip [aria-pressed=true]')
       if(time)time.parentNode.scrollLeft=time.offsetLeft+time.clientWidth/2-time.parentNode.clientWidth/2
-      if(tab===1){
-        tab=0;draw();el.querySelector('.c-location').scrollIntoView({block:'start'})
-      }
+      if(jump)el.querySelector('.c-location').scrollIntoView({block:'start'})
+      else animate?.()
     }
     if('person'in b){
       const x=p.people[+b.person]

@@ -82,11 +82,18 @@ export function decode(text){
     spec(g.spec,id)
     assert(g.s&&typeof g.s==='object'&&Array.isArray(g.undo)&&Array.isArray(g.redo)&&typeof g.note==='string'&&g.note.length<=12000)
     for(const k of ['elapsed','hints','errors','at'])assert(Number.isFinite(g[k])&&g[k]>=0)
+    assert(g.undo.length<=91&&g.redo.length<=91)
+    if(g.base)assert(Array.isArray(g.base.undo)&&Array.isArray(g.base.redo)&&g.base.undo.length<=91&&g.base.redo.length<=91)
     delete g.p
     safe([g.s,g.undo,g.redo,g.base])
   }
   for(const k of ['stars','misses'])for(const [id,g] of Object.entries(d[k]))spec(g,id)
-  for(const g of d.history)spec(g)
+  for(const g of d.history){
+    spec(g)
+    if(g.trail)assert(Array.isArray(g.trail)&&g.trail.length<=90)
+    if(g.note)assert(typeof g.note==='string'&&g.note.length<=12000)
+    safe([g.state,g.trail])
+  }
   for(const k of ['mute','auto','adaptive','noHints'])assert(typeof d.settings[k]==='boolean')
   assert(Number.isInteger(d.settings.lastLevel)&&d.settings.lastLevel>=1&&d.settings.lastLevel<=7)
   return d

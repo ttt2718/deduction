@@ -62,3 +62,4 @@
 .m-case .c-proof strong{display:block;font-size:13px;color:var(--accent)}
 @media(min-width:790px){.m-case .c-scene,.m-case .c-dossier{grid-template-columns:1.08fr 1fr}.m-case .c-tabs{max-width:460px}}
 @media(max-width:380px){.m-case .panel{padding:12px}.m-case .c-room div{font-size:13px}.m-case .c-options button{padding-inline:11px}.m-case .c-map{gap:8px;padding:7px}.m-case .c-scrub{gap:3px}}
+.m-case .c-map{grid-template-rows:1fr auto 1fr}
