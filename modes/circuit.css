@@ -1,0 +1,40 @@
+.m-circuit{--wire:#5ae3b1;--amber:#ffd08a;display:grid;gap:12px}
+.m-circuit .cir-console,.m-circuit .cir-body{min-width:0;padding:clamp(12px,3vw,22px)}
+.m-circuit .cir-console{display:grid;gap:12px;align-self:start}
+.m-circuit .cir-controls{display:flex;gap:9px}
+.m-circuit .cir-controls button{display:flex;justify-content:space-evenly;align-items:center;gap:2px;border-radius:12px;padding:10px 3px;flex:1;background:var(--soft);font:600 15px ui-monospace,monospace;min-height:53px;color:var(--muted);border:1px solid var(--line)}
+.m-circuit .cir-controls button:active{transform:translateY(2px)}
+.m-circuit .cir-controls button[aria-pressed=true]{color:var(--accent);background:var(--tint);border-color:var(--accent)}
+.m-circuit .cir-controls span{width:34px;height:20px;border-radius:12px;background:var(--muted);padding:3px;display:flex;box-sizing:border-box}
+.m-circuit .cir-controls span:before{content:'';height:14px;width:14px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003}
+.m-circuit [aria-pressed=true] span{background:var(--accent)}
+.m-circuit [aria-pressed=true] span:before{transform:translateX(14px)}
+.m-circuit .cir-label{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-size:13px}
+.m-circuit .cir-console b{color:var(--ink);font:600 15px ui-monospace,monospace}
+.m-circuit .cir-trail{font-size:13px;letter-spacing:.04em;flex:1}
+.m-circuit .cir-state{font-size:14px;color:var(--accent)}
+.m-circuit .cir-state.miss{color:var(--danger)}
+.m-circuit .cir-body{background:#12232c;color:#e2ebf3;border-color:#253743;box-shadow:inset 0 2px 12px #0002}
+.m-circuit .cir-banks{display:grid;gap:14px;align-items:start}
+.m-circuit .cir-body .cir-label{color:#b1c6cd;margin-bottom:9px}
+.m-circuit .cir-body .cir-label strong{color:#e3f6f4;letter-spacing:.07em}
+.m-circuit .cir-board{width:100%;display:block;font:600 13px ui-monospace,monospace;fill:#d3e3ea}
+.m-circuit .cir-board circle{fill:#59707b}
+.m-circuit .cir-board .lit circle{fill:var(--wire)}
+.m-circuit .cir-board .trace{stroke-width:2;stroke:#526875;fill:none}
+.m-circuit .cir-board .lit .trace{stroke:var(--wire);stroke-dasharray:5 3;animation:cirpulse 1.4s linear infinite}
+.m-circuit .cir-board .gate,.m-circuit .cir-board .gate circle,.m-circuit .cir-board .latch{fill:#213943;stroke-width:1.35;stroke:#7f9aa6}
+.m-circuit .cir-board .lit .latch{stroke:var(--wire)}
+.m-circuit .cir-board .lit text,.m-circuit .cir-board .yes{fill:var(--wire)}
+.m-circuit .cir-board .divider{fill:#879da7}
+.m-circuit .cir-board .no{fill:var(--amber)}
+.m-circuit .match{fill:#1b443e}
+.m-circuit .seek{fill:#4c4030}
+.m-circuit .spark{animation:cirspark .36s ease both}
+.m-circuit .cir-guide{font-size:13px;line-height:1.65;color:#afc6ce;border-top:1px solid #314650;padding-top:11px;margin-top:8px}
+.m-circuit .cir-think{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:12px}
+.m-circuit .cir-think button{background:#213943;color:#d1edec;border:1px solid #405762;min-width:44px;min-height:39px}
+@keyframes cirpulse{to{stroke-dashoffset:-16}}
+@keyframes cirspark{0%{fill:#fff}100%{opacity:1}}
+@media(min-width:700px){.m-circuit .cir-banks{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:26px}.m-circuit .cir-bank:only-child{width:min(100%,440px);margin:auto}.m-circuit .cir-console{grid-template-columns:1fr 1.15fr;align-items:center}.m-circuit .cir-controls{grid-column:2;grid-row:1/3}.m-circuit .cir-state{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.m-circuit *{animation:none!important}}

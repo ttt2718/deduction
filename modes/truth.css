@@ -1,0 +1,39 @@
+.m-truth{display:grid;gap:14px;--t-warm:#ae633b;--t-warm-bg:#f8ebe0}
+[data-theme=dark] .m-truth{--t-warm:#fac29f;--t-warm-bg:#553629}
+.m-truth .t-summary,.m-truth .t-card{padding:clamp(12px,3.8vw,18px)}
+.m-truth .t-summary{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.m-truth .t-count{display:flex;gap:8px;width:100%;max-width:330px}
+.m-truth .t-counter{flex:1;display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:13px;padding:9px 12px;border-radius:10px}
+.m-truth .t-yes{background:var(--tint);color:var(--accent)}
+.m-truth .t-no{background:var(--t-warm-bg);color:var(--t-warm)}
+.m-truth .t-counter.t-over{outline:1px solid var(--danger);color:var(--danger)}
+.m-truth .t-summary p{font-size:14px;color:var(--muted);line-height:1.55;flex:1;min-width:min(100%,250px)}
+.m-truth .t-cards{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.m-truth .t-card{display:flex;flex-direction:column;gap:12px;transition:border-color .18s}
+.m-truth .t-trusted{border-color:var(--accent)}
+.m-truth .t-denied{border-color:var(--t-warm)}
+.m-truth .t-person{display:flex;align-items:center;gap:8px}
+.m-truth .t-badge{border-radius:50%;flex-shrink:0}
+.m-truth .t-tone0{color:#367c78;background:#d5ece6}
+.m-truth .t-tone1{color:#a45a42;background:#ffead6}
+.m-truth .t-tone2{color:#516995;background:#dbe5fb}
+.m-truth .t-tone3{color:#805f97;background:#f2e1fa}
+.m-truth .t-person strong{font-size:17px;white-space:nowrap;margin-right:auto}
+.m-truth .t-roles{display:flex;gap:4px;background:var(--soft);padding:3px;border-radius:11px}
+.m-truth .t-roles button{height:35px;min-width:56px;color:var(--muted);border-radius:9px;font-size:14px;font-weight:600}
+.m-truth [data-yes][aria-pressed=true]{background:var(--accent);color:var(--panel)}
+.m-truth [data-no][aria-pressed=true]{background:var(--t-warm);color:var(--panel)}
+.m-truth button.t-why{display:grid;place-items:center;min-width:35px;height:40px;color:var(--muted);margin-right:-4px}
+.m-truth .t-lines{flex:1}
+.m-truth .t-line{display:flex;gap:10px;font-size:15px;line-height:1.75}
+.m-truth .t-line+.t-line{border-top:1px dashed var(--line);padding-top:10px;margin-top:10px}
+.m-truth .t-line .mono{padding-top:3px;color:var(--accent);font-size:12px}
+.m-truth .t-line small{display:inline-block;white-space:nowrap;font-size:11px;padding:0 7px;border-radius:6px;color:var(--muted);background:var(--soft);margin-left:3px}
+.m-truth .t-line .t-bad{color:var(--danger)}
+.m-truth .t-silent{font-size:14px;color:var(--muted)}
+.m-truth .t-action{display:flex;align-items:center;gap:6px;padding-top:9px;border-top:1px solid var(--line)}
+.m-truth .t-action button:not(.t-why){border-radius:9px;font-size:13px;color:var(--muted);height:38px;border:1px solid var(--line);flex:1;white-space:nowrap}
+.m-truth .t-action [data-pick][aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:600;border-color:var(--accent)}
+.m-truth .t-action [data-ban][aria-pressed=true]{background:var(--t-warm-bg);color:var(--t-warm);border-color:var(--t-warm)}
+@media (max-width:355px){.m-truth .t-person{gap:4px}.m-truth .t-roles button{min-width:47px;font-size:13px}.m-truth .t-counter{padding-inline:7px}.m-truth .t-person strong{font-size:15px}}
+@media (min-width:735px){.m-truth .t-cards{grid-template-columns:1fr 1fr;gap:16px}.m-truth .t-card:last-child:nth-child(odd){grid-column:1/-1}}

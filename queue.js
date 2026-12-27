@@ -1,9 +1,9 @@
 import {engines,keys,randomSeed,code,daily} from './catalog.js'
-let next=0, stock=[], prep, idle, active
+let next=0, reserve=[], stock=[], prep, idle, active
 const bank=new Map()
 export function prepare(){
   if(!prep)prep=fetch('./bank.json').then(r=>r.json()).then(items=>{
-    for(const {spec,p} of items) bank.set(code(spec),p)
+    for(const {spec,p} of items){bank.set(code(spec),p);reserve.push(spec)}
   }).catch(()=>{})
   return prep
 }
@@ -68,11 +68,14 @@ export async function prewarm(){
   document.addEventListener('visibilitychange',pump)
 }
 export async function obtain(request){
-  const spec={variant:'',...request}
+  await prepare()
+  const {used,...rest}=request
+  const spec={variant:'',...rest}
   if(!spec.seed){
-    const ready=stock.find(item=>item.key===spec.key&&item.level===spec.level&&item.variant===spec.variant)
+    const match=item=>item.key===spec.key&&item.level===spec.level&&item.variant===spec.variant
+    const ready=stock.find(match)||reserve.find(item=>match(item)&&!request.used?.includes(code(item)))
     spec.seed=ready?.seed||randomSeed()
-    if(ready)stock.splice(stock.indexOf(ready),1)
+    if(ready){stock=stock.filter(v=>v!==ready);reserve=reserve.filter(v=>v!==ready)}
     schedule({key:spec.key,level:spec.level,variant:spec.variant,seed:randomSeed()})
   }
   await prepare()
