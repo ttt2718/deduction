@@ -39,3 +39,8 @@
 @media (hover:hover){.m-grid .g-cell:hover,.m-grid .g-tools button:hover{outline:1px solid var(--accent)}.m-grid .g-line [data-jump]:hover{color:var(--accent)}}
 @media (min-width:780px){.m-grid{grid-template-columns:1fr 1fr;gap:18px}.m-grid .g-left{position:sticky;top:calc(var(--top,60px) + 12px)}}
 @media (max-width:354px){.m-grid .g-tools button{font-size:12px}.m-grid .g-tools svg{width:14px}.m-grid .g-grid{grid-template-columns:32px repeat(var(--gn),minmax(0,1fr));gap:2px}}
+.m-grid .g-spot{display:flex;align-items:center;gap:1px;padding:5px 0;margin-bottom:10px;border-radius:10px;background:var(--tint)}
+.m-grid .g-spot button{font-size:22px;color:var(--accent);width:33px;min-height:40px}
+.m-grid .g-spot [data-jump]{flex:1;color:var(--ink);font-size:14px;line-height:1.55;text-align:left}
+.m-grid .g-spot .mono{color:var(--accent);font-size:12px;margin-right:4px}
+.m-grid .g-cell.g-ok{color:var(--panel)}

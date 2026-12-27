@@ -37,3 +37,8 @@
 .m-truth .t-action [data-ban][aria-pressed=true]{background:var(--t-warm-bg);color:var(--t-warm);border-color:var(--t-warm)}
 @media (max-width:355px){.m-truth .t-person{gap:4px}.m-truth .t-roles button{min-width:47px;font-size:13px}.m-truth .t-counter{padding-inline:7px}.m-truth .t-person strong{font-size:15px}}
 @media (min-width:735px){.m-truth .t-cards{grid-template-columns:1fr 1fr;gap:16px}.m-truth .t-card:last-child:nth-child(odd){grid-column:1/-1}}
+.m-truth .t-ref{border-bottom:1px dotted var(--muted);line-height:1.45;white-space:nowrap}
+.m-truth .t-ref.t-true{background:var(--tint);color:var(--accent)}
+.m-truth .t-ref.t-false{background:var(--t-warm-bg);color:var(--t-warm)}
+.m-truth .t-card{scroll-margin-block:calc(var(--top,60px) + 12px) 90px}
+@media (min-height:735px){.m-truth .t-summary{position:sticky;top:calc(var(--top,60px) + 5px);z-index:1;box-shadow:var(--shadow)}}

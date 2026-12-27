@@ -1,5 +1,5 @@
 import {rng} from '../core.js'
-import {TRIALS,layouts,decode,encode,entropy,best} from './lab-models.js'
+import {TRIALS,layouts,decode,encode,entropy,best,automaton,calculation} from './lab-models.js'
 export {generate,variants} from './lab-models.js'
 
 const range=n=>Array.from({length:n},(_,i)=>i)
@@ -8,7 +8,7 @@ const binary=(n,width)=>range(width).map(i=>n>>i&1).join('')
 const spinMode=p=>p.type==='lattice'||p.type==='ising'
 const mid=(a,b)=>Math.round((a+b)/2)
 const fmt=x=>+(x.toFixed(2))
-const pct=w=>w>0.99999?'>99.999%':w<0.00001?'<0.001%':fmt(100*w)+'%'
+const pct=w=>w>0.99999?'>99.999%':w<0.00001?'<0.001%':w<.95&&w>.94994?'<95%':fmt(100*w)+'%'
 const rule=(p,i)=>'#'+(i+1)+' '+p.texts[i]
 export function identify(p,x){
   if(layouts[p.type]) return decode(p.type,x).map((v,i)=>layouts[p.type][i][0]+'='+v).join(' · ')
@@ -139,7 +139,7 @@ function why(p,s,w,i){
     return '它和 #'+(j+1)+' 都能解释全部记录。\n用 '+identify(p,x)+' 可以检验。#'+(i+1)+' 预测 '+fmtY(p,p.table[i][x])+'，#'+(j+1)+' 预测 '+fmtY(p,p.table[j][x])+'。'
   }
   const [x,y]=s.obs[k]
-  return rule(p,i)+' 与记录 '+(k+1)+' 冲突。\n'+identify(p,x)+' 时，它预测 '+fmtY(p,p.table[i][x])+'，实测 '+fmtY(p,y)+'。'
+  return rule(p,i)+' 与记录 '+(k+1)+' 冲突。\n'+identify(p,x)+' 时，'+calculation(p,i,x)+'，它预测 '+fmtY(p,p.table[i][x])+'，实测 '+fmtY(p,y)+'。'
 }
 function proof(p,s){
   const w=posterior(p,s.obs)
@@ -167,9 +167,21 @@ function proof(p,s){
   const rows=evidence.map(([x,y],k)=>{
     const wrong=ids.filter(i=>p.table[i][x]!==y)
     ids=ids.filter(i=>p.table[i][x]===y)
-    return (k+1)+'. '+identify(p,x)+' → '+fmtY(p,y)+'。排除 '+wrong.map(i=>'#'+(i+1)).join('、')+'，剩 '+ids.length+' 项。'
+    return (k+1)+'. '+identify(p,x)+' → '+fmtY(p,y)+'。'+calculation(p,p.secret,x)+'。排除 '+wrong.map(i=>'#'+(i+1)).join('、')+'，剩 '+ids.length+' 项。'
   })
   return '唯一匹配　'+rule(p,p.secret)+'\n\n'+p.theory+'\n'+p.sensor+'\n\n'+(actual?'从你的观测中删掉冗余项，保留以下证据。':'目前观测不充分。以下为从初态重新设计的模拟实验，包含尚未收集的读数。')+'\n'+rows.join('\n')+'\n\n候选集已知且完备。每个被排除项至少有一个不同的预测，唯一留下的模型能解释全部证据。'
+}
+const strategies={
+  linear:'试试先把一个通道调到零，或在偏置相同的模型中选择能放大增益差的输入。',
+  threshold:'挑一个输入，让一部分候选落在截止区，另一部分进入正响应区。',
+  period:'比较不同候选的亮起和熄灭时刻，在两个边沿之间取样。',
+  logic:'比较最外层操作，再选输入打开内层的通路。与门遇到 0，或门遇到 1，都会屏蔽另一端。',
+  state:'同一个脉冲放在开头与末尾，经过递推的次数不同。注意投影到最终读数后是否仍有差异。',
+  ca:'观察各候选二进制规则中不同的位置，尝试让差异出现在可见格的局部邻域。',
+  particle:'电荷乘积为零时第一项消失，间距为 3 时第二项消失。想区分指数时要避开 r = 1。',
+  lattice:'试试横条纹和竖条纹。将所有自旋反向，X 和 Y 不变而 S 反号。',
+  ising:'可让 N 或 D 为零来隔离耦合项。翻中心自旋只改变能量差的符号。',
+  noise:'同一设置下可以重复取样。多次观察的联合似然，比一次命中率更能说明问题。'
 }
 export function hint(p,s,l,focus=''){
   if(!valid(p,s))return '记录无效，请重置实验。'
@@ -187,7 +199,7 @@ export function hint(p,s,l,focus=''){
   if(l===1)return p.noisy?'优先考虑预期命中率分歧很大的输入。单组的偶然波动不一定能否定假说。':'找一个能让候选给出不同读数的输入。注意仪器究竟能读出哪一部分信息。'
   const pair=ids.slice().sort((a,b)=>w[b]-w[a]).slice(0,2)
   if(l===2)return '先比较 '+pair.map(i=>'#'+(i+1)).join(' 和 ')+' 的不同参数。'+p.sensor
-  if(l===3)return p.noisy?'用不同模型预测 0 到 24 次命中的概率分布。混合分布熵减去各模型分布熵的加权平均，得到期望信息增益。':'对每个可选输入，把预测相同的候选归为一组。优先让最大的一组尽可能小，这样最坏情况下也能取得进展。'
+  if(l===3)return strategies[p.type]+'\n\n'+(p.noisy?'用不同模型预测 0 到 24 次命中的概率分布。混合分布熵减去各模型分布熵的加权平均，得到期望信息增益。':'对每个可选输入，把预测相同的候选归为一组。优先让最大的一组尽可能小，这样最坏情况下也能取得进展。')
   const x=recommend(p,w)
   const prefix=s.obs.length>=p.budget?'当前预算已用完。撤销或复位后重新规划。':''
   return prefix+'以当前记录估算，试 '+identify(p,x)+'，预期信息增益 '+fmt(gain(p,w,x))+' bit。\n'+(p.noisy?'该输入在当前后验下的期望信息增益最大。':'按不同读数分组，最多剩下 '+best(p.table,ids).width+' 个候选。')
@@ -226,6 +238,33 @@ function scope(p,s){
     </svg>
     ${p.noisy||p.type==='ca'&&p.level<4?`<small>${caption}</small>`:''}
   </div>`
+}
+// This visualization uses only the public inputs and the selected hypothesis.
+// It never exposes a hidden state, even when the observable is quantized.
+function preview(p,s){
+  const model=p.models[s.chosen], vals=decode(p.type,s.x)
+  if(p.type==='particle'){
+    const [r,q]=vals, d=14+12*r
+    return `<svg class="lab-particles" role="img" aria-label="电荷乘积 ${q}，距离 ${r}" viewBox="0 0 290 46">
+      <path d="M${145-d} 23h${2*d}" stroke="var(--muted)" stroke-dasharray="3 4"/>
+      <circle cx="${145-d}" cy="23" r="15" fill="var(--accent)"/>
+      <circle cx="${145+d}" cy="23" r="15" fill="${q<0?'var(--danger)':q===0?'var(--muted)':'var(--accent)'}"/>
+      <text x="${145-d}" y="28">+1</text><text x="${145+d}" y="28">${q>0?'+':''}${q}</text>
+    </svg>`
+  }
+  if(!model)return ''
+  if(p.type==='state'){
+    const [a,b,c]=model
+    const trace=[0]
+    for(const pulse of vals)trace.push((a*trace.at(-1)+b*pulse+c)%7)
+    return `<div class="lab-trace">假说 #${s.chosen+1} 的内部状态<br><b>${trace.join(' → ')}</b></div>`
+  }
+  if(p.type==='ca'){
+    const traces=[automaton(s.x,model[0])]
+    if(p.level>=5)traces.push(automaton(traces[0],model[0]))
+    return `<div class="lab-trace">假说 #${s.chosen+1} 的演化预测${traces.map(t=>`<div class="lab-strip">${decode('ca',t).map(v=>`<i class="${v?'live':''}">${v}</i>`).join('')}</div>`).join('')}</div>`
+  }
+  return ''
 }
 function apparatus(p,s){
   const axes=layouts[p.type], vals=decode(p.type,s.x), spin=spinMode(p), ca=p.type==='ca'
@@ -292,7 +331,7 @@ export function mount(el,p,s,ctx){
       <div class="lab-line"><h3>实验台</h3><span class="lab-remain">预算 <b>${left} / ${p.budget}</b></span></div>
       <div class="lab-theory">${p.theory} <b>${p.sensor}</b></div>
       ${scope(p,s)}
-      <div class="lab-pad">${apparatus(p,s)}</div>
+      <div class="lab-pad">${apparatus(p,s)}${preview(p,s)}</div>
       <div class="lab-line lab-dial" aria-live="polite"><span>上次读数 <b>${last?fmtY(p,last[1]):'—'}</b></span><span>${row?'#'+(s.chosen+1)+' 预测 <b>'+fmtY(p,row[s.x],true)+'</b>':'未选假说'}</span>${ref?`<span>对照 #${s.ref+1} <b>${fmtY(p,ref[s.x],true)}</b></span>`:''}</div>
       <button class="btn primary" data-lab="sample" ${used||!left?'disabled':''}>${!left?'已用尽预算':used?'此输入已记录':row?'取样验证':'取样'}${!used&&left&&p.noisy?' · 24 次试验':''}</button>
       <div class="lab-line lab-summary">${assist?`<span>预计增益 ${fmt(gain(p,w,s.x))} bit</span>`:'<span>每次取样消耗 1 点</span>'}<button data-lab="models">选择假说 ↓</button></div>

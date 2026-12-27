@@ -24,7 +24,7 @@ export function trace(rows, ids, tests, describe) {
     }
     chosen.splice(chosen.indexOf(pick),1)
     if(left.length!==next.length) {
-      const detail=describe?.(left,next) || ''
+      const detail=describe?.(left,next,pick) || ''
       out.push('#'+num(pick)+'　'+left.length+' → '+next.length+' 种'+(detail?' · '+detail:''))
     }
     left=next

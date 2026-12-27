@@ -11,10 +11,10 @@ const styles={
 }
 const tags=['◇','○','△']
 const notes={
-  line:'从左至右编号，左边是较小的编号。',
+  line:'按编号从小到大排成一行，换行处也相邻。编号小的在左。',
   circle:'正上方为 1 号，顺时针编号，末位和首位相邻。两人间距取较短圆弧的步数。',
   time:'按时间先后排列，格数按时段计算，相邻时段相距 1 格。',
-  room:'房间沿同一走廊从左至右连续编号，编号小的在左。',
+  room:'房间在同一条走廊，换行处也相邻。编号小的在左。',
   plane:'字母 A、B、C 代表从上至下的行，数字从左至右。相邻仅指共边，距离为行差与列差绝对值之和，跨过空洞也按坐标计算。'
 }
 const permutations=new Map()
@@ -255,6 +255,20 @@ function restriction(p,s,i,k,refute){
   const ids=cores(sub,tests,()=>false)
   return {sub,tests,ids}
 }
+function lastConflict(p,c,before){
+  if(c.b){
+    const A=compileAtom(p,c.a),B=compileAtom(p,c.b)
+    const pairs=[...new Set(before.map(w=>(A(w)?'真':'假')+' / '+(B(w)?'真':'假')))]
+    return '① / ② 只可能为 '+pairs.join(' 或 ')+'，均不符合该条件'
+  }
+  const {i,j}=c.a
+  const pairs=new Set()
+  for(const w of before){
+    pairs.add(p.cells[w[i]].title+(i===j?'':' / '+p.cells[w[j]].title))
+    if(pairs.size>4)return '剩余排列都与这一条件冲突'
+  }
+  return p.people[i]+(i===j?'':' / '+p.people[j])+'只剩 '+[...pairs].join(' 或 ')+'，与该条件冲突'
+}
 export function hint(p,s,level,focus=''){
   const {people,cells,answer,n}=p
   const slot=i=>people[i]+' → '+cells[answer[i]].title
@@ -281,8 +295,8 @@ export function hint(p,s,level,focus=''){
   if(level===2)return '把 '+refs(ids)+' 放在一起，画出与'+name+'相关的位置关系。'+(wrong?'其中有条件和你的标记不相容。':'')
   if(level===3)return '用反证法。'+(refute?'暂时保留你填入的位置。':'逐个尝试剩余的候选位置。')+' 每步都检查 '+refs(ids)+' 能否同时满足，重复位置要排除。'+(ids.some(j=>p.clues[j].b)?'复合条件可以按第一项的真假分成两支。':'')
   const condition=name+'在 '+location
-  const path=trace(sub,ids,tests,(u,v)=>{
-    if(!v.length)return '矛盾'
+  const path=trace(sub,ids,tests,(u,v,j)=>{
+    if(!v.length)return lastConflict(p,p.clues[j],u)
     const changes=seq(n).filter(j=>v.every(w=>w[j]===v[0][j])&&u.some(w=>w[j]!==v[0][j]))
     return changes.map(j=>people[j]+' → '+cells[v[0][j]].title).join('、')
   })
@@ -310,7 +324,7 @@ export function mount(el,p,s,ctx){
     const cols=plane?(n===4?2:3):n===5||n===6?3:4
     el.innerHTML=`<div class="o-layout">
     <section class="panel o-location">
-      <div class="o-top"><h3>${variants.find(a=>a[0]===v)[1]}</h3><span class="mono">${pos.filter(x=>x>=0).length} / ${n}</span></div>
+      <div class="o-top"><h3>${variants.find(a=>a[0]===v)[1]}</h3><button class="o-find" data-find>${people[pick]}的线索</button><span class="mono">${pos.filter(x=>x>=0).length} / ${n}</span></div>
       <div class="o-stage ${v}" style="--ocols:${cols}">
       ${circle?'<div class="o-dial"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M27 17a11 11 0 1 1-3-9l3 3M20 11h7V4"/></svg>顺时针</div>':''}
       ${cells.map(seat).join('')}
@@ -355,6 +369,10 @@ export function mount(el,p,s,ctx){
     if(e.detail&&performance.now()<suppress)return
     const b=e.target.closest('button')?.dataset
     if(!b)return
+    if('find'in b){
+      const ids=seq(p.clues.length).filter(j=>relate(p.clues[j],pick))
+      ctx.show(people[pick]+'的线索',ids.length?ids.map(j=>'#'+num(j)+' '+clueText(p,p.clues[j])).join('\n\n'):'线索中没有直接提到这个人。每人仍需占据一个不同的位置。')
+    }
     if('tool'in b){tool=b.tool;draw()}
     if('pick'in b){pick=+b.pick;draw()}
     if('slot'in b)apply(+b.slot)
